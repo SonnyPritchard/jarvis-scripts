@@ -1,97 +1,73 @@
-# Agent Scripts
+# jarvis-scripts
 
-Shared agent instructions, skills, and small portable helpers for Peter's local workspaces.
+A personal agent-config starter for **Claude Code** on **Linux**: shared hard
+rules, a small library of portable workflow *skills*, and dependency-light helper
+scripts.
 
-This repo is the canonical place for:
-- `AGENTS.MD`: shared hard rules for Codex/Claude-style agents
-- `skills/`: reusable workflow skills, including repo-owned skills exposed by symlink
-- `scripts/`: dependency-light helpers used across projects
-- `hooks/`: local guardrails such as skill validation
+Originally forked from [steipete/agent-scripts](https://github.com/steipete) and
+stripped down to the portable core — his machine-, macOS-, and OpenClaw-specific
+skills were removed so this can grow around your own setup.
 
-## Skills
+## Layout
 
-Skills are the main routing layer. Each `skills/<name>/SKILL.md` has YAML front matter:
+- `AGENTS.MD` — shared hard rules loaded into every agent session (git/commit
+  conventions, secrets hygiene, PR/CI etiquette). Linked to `~/.claude/CLAUDE.md`.
+- `skills/` — reusable workflow skills. Each `skills/<name>/SKILL.md` has YAML
+  front matter with a short `description` that acts as a routing trigger.
+- `scripts/` — portable helpers (`sync-skills`, `validate-skills`, `committer`,
+  `browser-tools.ts`, `docs-list.ts`, `trash.ts`).
+- `hooks/` — `pre-commit` guardrail that runs skill validation.
+- `docs/` — reference notes.
+
+## Setup
+
+```bash
+# 1. Install JS deps used by helper scripts (browser-tools).
+bun install
+
+# 2. Wire skills + rules into Claude Code (idempotent; re-run after changes).
+scripts/sync-skills
+
+# 3. (optional) Enable the skill-validation pre-commit hook.
+git config core.hooksPath hooks
+```
+
+`sync-skills` creates one symlink per skill under `~/.claude/skills/<name>` and
+points `~/.claude/CLAUDE.md` at `AGENTS.MD`. Claude Code discovers skills by their
+`description`; when your task matches, it loads that skill's body.
+
+## Included skills
+
+| Skill | What it does |
+|-------|--------------|
+| `frontend-design` | Guidance for building distinctive, non-generic UIs |
+| `create-cli` | Design CLI surface area (args, flags, help, output, errors) |
+| `github-deep-review` | Evidence-first, code-aware PR/issue review methodology |
+| `markdown-converter` | Convert PDF/Office/HTML/media to Markdown via `markitdown` |
+| `video-transcript-downloader` | Fetch transcripts/audio/video via `yt-dlp` |
+| `browser-use` | Drive Chrome/Chromium via DevTools (`scripts/browser-tools.ts`) |
+
+## Adding a skill
+
+Create `skills/<name>/SKILL.md`:
 
 ```yaml
 ---
-name: skill-name
+name: my-skill
 description: "Short generic trigger phrase."
 ---
+
+Terse, operational body. Put repeatable commands in scripts/<name>/scripts/.
 ```
 
-Rules:
-- Keep descriptions short and generic; optimize for routing, not documentation.
-- Keep skill bodies terse and operational.
-- Prefer helper scripts under `skills/<name>/scripts/` when a workflow has repeatable commands.
-- Validate after edits: `scripts/validate-skills`.
-- Quote `description` in front matter.
-
-Global discovery is built by `scripts/sync-skills` (idempotent; run on every Mac after cloning or adding skills):
-- Codex scans nested dirs, so it gets whole-root links: `~/.codex/skills/agent-scripts -> ~/Projects/agent-scripts/skills`, `~/.codex/skills/manager -> ~/Projects/manager/skills`.
-- Claude Code loads only `~/.claude/skills/<name>/SKILL.md` (exactly one level deep; per-entry symlinks are followed, category subfolders are not scanned — verified on 2.1.197). It gets a flat per-skill link mirror covering both repos plus machine-local `~/.codex/skills/<name>` extras.
-- Name collisions resolve agent-scripts > manager > codex-local; the script prints skipped duplicates and prunes broken/stale managed links.
-
-Shared personal skills live as real folders in `skills/`. Public OpenClaw shared skills live in `../agent-skills` and are exposed here with tracked relative symlinks. Repo-owned skills stay canonical in their repo and are exposed here the same way, for example:
-
-```text
-skills/autoreview -> ../../agent-skills/skills/autoreview
-skills/discrawl -> ../../discrawl/.agents/skills/discrawl
-```
-
-Current symlinked repo-owned skills include `birdclaw`, `discrawl`, `gog`, `imsg`, `slacrawl`, `wacli`, and `wacrawl`.
-
-## Agent Instructions
-
-Shared hard rules live in `AGENTS.MD`.
-
-Global setup (also maintained by `scripts/sync-skills`; Claude Code reads `CLAUDE.md` only, so it links to the shared `AGENTS.MD`):
-- `~/.codex/AGENTS.md -> ~/Projects/agent-scripts/AGENTS.MD`
-- `~/.claude/CLAUDE.md -> ~/Projects/agent-scripts/AGENTS.MD`
-- `~/.claude/AGENTS.md -> ~/Projects/agent-scripts/AGENTS.MD`
-
-Downstream repos should use a pointer-style `AGENTS.MD`:
-
-```text
-READ ~/Projects/agent-scripts/AGENTS.MD BEFORE ANYTHING (skip if missing).
-```
-
-Repo-specific rules go below that pointer. Do not copy the shared blocks into downstream repos.
+Then `scripts/validate-skills` and `scripts/sync-skills`.
 
 ## Helpers
 
-`scripts/committer`
-- Stages exactly the listed files.
-- Enforces a non-empty commit message.
-- Runs skill validation before committing.
-
-`scripts/sync-skills`
-- Builds the per-machine skill mirror: Codex whole-root links, Claude flat per-skill links, shared `AGENTS.MD` pointers.
-- Idempotent; prints changes only, prunes broken/stale managed links, never clobbers real files.
-
-`scripts/validate-skills`
-- Checks every `skills/*/SKILL.md`.
-- Verifies YAML front matter plus required `name` and `description`.
-- Enable as a local hook with `git config core.hooksPath hooks`.
-
-`scripts/docs-list.ts`
-- Walks `docs/`.
-- Enforces `summary` and `read_when` front matter.
-- Prints onboarding summaries for repos that wire it in.
-
-`scripts/browser-tools.ts`
-- Standalone Chrome DevTools helper.
-- Common commands: `start --profile`, `nav <url>`, `eval '<js>'`, `screenshot`, `console`, `network`, `search --content "<query>"`, `content <url>`, `inspect`, `kill --all --force`.
-- Build optional binary with `bun build scripts/browser-tools.ts --compile --target bun --outfile bin/browser-tools`.
-
-## Syncing
-
-Treat this repo as canonical for shared agent rules and portable helper scripts.
-
-When syncing downstream repos:
-- Pull latest here first.
-- Ensure each target repo starts with the pointer-style `AGENTS.MD`.
-- Preserve repo-local rules below the pointer.
-- Copy helper changes both directions only when the helper is meant to stay byte-identical.
-- Keep scripts dependency-free and portable; no repo-specific imports or path aliases.
-
-For submodules, repeat the pointer check inside each subrepo, push those changes, then bump submodule SHAs in the parent repo.
+- `scripts/sync-skills` — build/refresh the Claude Code skill mirror + rules pointer.
+- `scripts/validate-skills` — check every `SKILL.md` front matter (Ruby).
+- `scripts/committer` — stage exactly the listed files, enforce a message, validate.
+- `scripts/browser-tools.ts` — standalone Chrome DevTools CLI (`start`, `nav`,
+  `eval`, `screenshot`, `console`, `network`, `inspect`, `kill`).
+- `scripts/docs-list.ts` — walk `docs/`, enforce front matter, print summaries.
+- `scripts/trash.ts` — move paths to the XDG trash instead of `rm`.

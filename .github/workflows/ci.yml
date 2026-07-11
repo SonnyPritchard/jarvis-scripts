@@ -22,20 +22,20 @@ jobs:
         with:
           bun-version: 1.3.14
 
-      - name: Check shell helper syntax
+      - name: Validate skills
+        run: scripts/validate-skills
+
+      - name: Check bash helper syntax
         run: |
+          for script in scripts/committer scripts/sync-skills; do
+            bash -n "$script"
+          done
           find skills -path '*/scripts/*' -type f -print0 |
             while IFS= read -r -d '' script; do
               if head -n 1 "$script" | grep -q 'bash'; then
                 bash -n "$script"
               fi
             done
-
-      - name: Test ClawSweeper status helper
-        run: skills/clawsweeper-status/scripts/clawsweeper-status.test.sh
-
-      - name: Test maintainer orchestrator worker boundary
-        run: scripts/test-maintainer-orchestrator-policy
 
       - name: Build browser helper
         run: |

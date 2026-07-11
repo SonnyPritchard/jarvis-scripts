@@ -23,7 +23,25 @@ type AsyncFunctionCtor = new (...args: string[]) => (...fnArgs: unknown[]) => Pr
 
 const DEFAULT_PORT = 9222;
 const DEFAULT_PROFILE_DIR = path.join(os.homedir(), '.cache', 'scraping');
-const DEFAULT_CHROME_BIN = '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
+
+/** Resolve a sensible default Chrome/Chromium binary per platform. Override
+ *  with the CHROME_PATH env var or the --chrome-path flag. */
+function defaultChromeBin(): string {
+  if (process.env.CHROME_PATH) return process.env.CHROME_PATH;
+  if (process.platform === 'darwin') {
+    return '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
+  }
+  // Linux (and anything else): prefer common binary names on PATH.
+  for (const bin of ['google-chrome', 'google-chrome-stable', 'chromium', 'chromium-browser']) {
+    try {
+      return execSync(`command -v ${bin}`, { encoding: 'utf8' }).trim() || bin;
+    } catch {
+      // try the next candidate
+    }
+  }
+  return 'google-chrome';
+}
+const DEFAULT_CHROME_BIN = defaultChromeBin();
 
 function browserURL(port: number): string {
   return `http://localhost:${port}`;
@@ -69,8 +87,13 @@ program
     };
 
     if (killExisting) {
+      // macOS uses the "Google Chrome" app name; Linux ships chrome/chromium binaries.
+      const killCmd =
+        process.platform === 'darwin'
+          ? "killall 'Google Chrome'"
+          : 'pkill -f chrome || pkill -f chromium';
       try {
-        execSync("killall 'Google Chrome'", { stdio: 'ignore' });
+        execSync(killCmd, { stdio: 'ignore' });
       } catch {
         // ignore missing processes
       }

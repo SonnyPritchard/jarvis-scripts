@@ -16,7 +16,7 @@ Transcript behavior:
 ## Setup
 
 ```bash
-cd ~/Projects/agent-scripts/skills/video-transcript-downloader && npm ci
+cd skills/video-transcript-downloader && npm ci
 ```
 
 CLI syntax:
@@ -77,10 +77,10 @@ Prefer MP4 container without re-encoding (remux when possible):
 
 ## Troubleshooting (only when needed)
 
-- Missing `yt-dlp` / `ffmpeg`:
+- Missing `yt-dlp` / `ffmpeg` (Linux):
 
 ```bash
-brew install yt-dlp ffmpeg
+sudo apt install -y ffmpeg && pipx install yt-dlp   # or: pip install --user yt-dlp
 ```
 
 - Verify:

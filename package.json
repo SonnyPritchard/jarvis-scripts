@@ -1,5 +1,5 @@
 {
-  "name": "agent-scripts-tools",
+  "name": "jarvis-scripts-tools",
   "private": true,
   "type": "module",
   "dependencies": {
